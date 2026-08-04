@@ -1,0 +1,293 @@
+# Implementation Plan: Tips Management System
+
+## Overview
+
+Incremental implementation of the full-stack tips management system. Each task builds on the previous, starting with project scaffolding and schema, through all feature modules, ending with tests and integration wiring.
+
+## Tasks
+
+- [x] 1. Project scaffolding and configuration
+  - Initialise Vite + React 18 + TypeScript project
+  - Install and configure Tailwind CSS and shadcn/ui
+  - Install dependencies: `@supabase/supabase-js`, `@tanstack/react-query`, `zustand`, `react-hook-form`, `zod`, `papaparse`, `jspdf`, `jspdf-autotable`, `recharts`, `react-router-dom`
+  - Install dev dependencies: `vitest`, `@vitest/ui`, `fast-check`, `@playwright/test`
+  - Create `src/lib/supabase.ts` with typed Supabase client using `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` env vars
+  - Create `src/types/database.ts` with all TypeScript types matching the DB schema (`Employee`, `Area`, `RateConfig`, `PayPeriod`, `ShiftLog`, `TipPool`, `Distribution`, `AuditLog`, `EmploymentType`, `PayPeriodStatus`, `AuditAction`, `UserRole`)
+  - Configure `vitest.config.ts` and `playwright.config.ts`
+  - _Requirements: 13.5_
+
+- [x] 2. Supabase database schema and seed
+  - [x] 2.1 Create migration file `supabase/migrations/001_initial_schema.sql`
+    - Define all tables: `profiles`, `areas`, `rate_config`, `employees`, `pay_periods`, `shift_logs`, `tip_pools`, `distributions`, `audit_logs`
+    - Add all constraints, check constraints, unique constraints, and the `pay_periods` GIST overlap exclusion
+    - _Requirements: 5.2, 6.4, 7.3, 13.1_
+  - [x] 2.2 Create migration file `supabase/migrations/002_rls_policies.sql`
+    - Enable RLS on all tables
+    - Create `current_user_role()` helper function
+    - Add all RLS policies per the design (admin full access, manager read-only on config, read/write on shift_logs and tip_pools, distributions insert-only via Edge Function)
+    - _Requirements: 1.3, 1.4, 1.5, 13.1, 13.2, 13.3_
+  - [x] 2.3 Create migration file `supabase/migrations/003_audit_triggers.sql`
+    - Create `audit_trigger_fn()` function
+    - Apply audit trigger to all audited tables: `employees`, `areas`, `rate_config`, `pay_periods`, `shift_logs`, `tip_pools`, `distributions`
+    - _Requirements: 11.1, 11.2_
+  - [x] 2.4 Create `supabase/seed.sql` with sample data for all tables
+    - Insert sample profiles (1 admin, 1 manager), areas, rate_config rows, employees, a pay period, shift logs, tip pool, and distributions
+    - _Requirements: 13.4_
+
+- [x] 3. Auth store and routing
+  - [x] 3.1 Create `src/stores/authStore.ts` Zustand store
+    - Store `session`, `role`, `setSession`, `setRole`
+    - _Requirements: 1.3_
+  - [x] 3.2 Create `src/components/AuthProvider.tsx`
+    - Subscribe to `supabase.auth.onAuthStateChange`
+    - On session change, fetch role from `profiles` and update store
+    - Handle missing/invalid role per requirement 1.7
+    - _Requirements: 1.3, 1.7_
+  - [x] 3.3 Create `src/components/ProtectedRoute.tsx` and `src/components/AdminRoute.tsx`
+    - `ProtectedRoute` redirects to `/login` when no session
+    - `AdminRoute` redirects to `/` when role is not `admin`
+    - _Requirements: 1.2, 1.4, 1.5_
+  - [x] 3.4 Create `src/pages/LoginPage.tsx`
+    - Email/password form using React Hook Form + Zod
+    - Call `supabase.auth.signInWithPassword`
+    - Display inline field errors and toast on auth failure
+    - _Requirements: 1.1, 12.4, 12.5_
+  - [x] 3.5 Wire up React Router in `src/App.tsx` with all routes from the design
+    - Wrap protected routes with `ProtectedRoute`; admin-only routes with `AdminRoute`
+    - _Requirements: 1.2, 1.4, 1.5_
+
+- [x] 4. AppShell and shared UI components
+  - [x] 4.1 Create `src/components/AppShell.tsx`
+    - Sidebar navigation with links scoped by role (hide admin-only links for managers)
+    - Topbar with user name and logout button
+    - Responsive layout (375px–1920px)
+    - _Requirements: 1.4, 1.5, 12.1_
+  - [x] 4.2 Create shared components: `src/components/ui/Toast.tsx`, `src/components/ui/ConfirmDialog.tsx`, `src/components/ui/LoadingSkeleton.tsx`, `src/components/ui/EmptyState.tsx`
+    - Toast: success and error variants, triggered via a `useToast` hook
+    - ConfirmDialog: reusable modal for destructive actions
+    - LoadingSkeleton: generic skeleton for list and card views
+    - EmptyState: message + CTA link slot
+    - _Requirements: 12.2, 12.3, 12.4, 12.6, 12.7_
+
+- [x] 5. Area configuration
+  - [x] 5.1 Create `src/services/areas.ts` with TanStack Query hooks: `useAreas`, `useCreateArea`, `useUpdateArea`, `useDeleteArea`
+    - _Requirements: 3.1, 3.2, 3.3, 3.4_
+  - [x] 5.2 Create `src/components/PercentageBar.tsx`
+    - Visual bar showing each area's proportional share; highlights when total ≠ 100%
+    - _Requirements: 3.7_
+  - [x] 5.3 Create `src/pages/AreaConfigPage.tsx`
+    - List areas with inline edit form (React Hook Form + Zod)
+    - Validate sum = 100% before save; show error with actual total if not
+    - Block deletion when employees are assigned; show conflict error
+    - Show `PercentageBar`
+    - Show `ConfirmDialog` before delete
+    - _Requirements: 3.1–3.7, 12.7_
+  - [x] 5.4 Write property test for area percentage validation
+    - **Property 4: Area percentage validation accepts only sets summing to 100**
+    - **Validates: Requirements 3.5, 3.6**
+
+- [x] 6. Rate configuration
+  - [x] 6.1 Create `src/services/rateConfig.ts` with hooks: `useRateConfig`, `useUpdateRateConfig`
+    - _Requirements: 4.1, 4.2_
+  - [x] 6.2 Create `src/components/RatePreview.tsx`
+    - Compute and display sample distribution amounts using current (unsaved) multiplier values
+    - _Requirements: 4.3_
+  - [x] 6.3 Create `src/pages/RateConfigPage.tsx`
+    - Editable table for admin; read-only display for manager
+    - Show `RatePreview` on every multiplier change
+    - _Requirements: 4.1, 4.2, 4.3, 4.4_
+
+- [x] 7. Employee management
+  - [x] 7.1 Create `src/services/employees.ts` with hooks: `useEmployees`, `useCreateEmployee`, `useUpdateEmployee`
+    - Support filter params: `area_id`, `employment_type`, `is_active`
+    - _Requirements: 2.1, 2.2, 2.3, 2.8_
+  - [x] 7.2 Create `src/components/EmployeeForm.tsx` (slide-over panel)
+    - React Hook Form + Zod schema for all employee fields
+    - `is_leader` toggle, area select, employment type select
+    - _Requirements: 2.1, 2.2, 2.5_
+  - [x] 7.3 Create `src/components/CSVImportDialog.tsx`
+    - Parse uploaded CSV with `papaparse`
+    - Validate each row for required fields; collect skipped rows with row number and missing field
+    - Show validation summary before committing
+    - _Requirements: 2.6, 2.7_
+  - [x] 7.4 Create `src/pages/EmployeeListPage.tsx`
+    - Paginated, filterable table
+    - Archive action with `ConfirmDialog`
+    - Open `EmployeeForm` slide-over for create/edit
+    - Trigger `CSVImportDialog`
+    - _Requirements: 2.3, 2.4, 2.8, 2.9, 12.7_
+  - [x] 7.5 Write property test for CSV import round-trip
+    - **Property 2: CSV import round-trip preserves employee data**
+    - **Validates: Requirements 2.6**
+  - [x] 7.6 Write property test for CSV import required field rejection
+    - **Property 3: CSV import rejects rows with missing required fields**
+    - **Validates: Requirements 2.7**
+
+- [x] 8. Pay period management
+  - [x] 8.1 Create `src/services/payPeriods.ts` with hooks: `usePayPeriods`, `usePayPeriod`, `useCreatePayPeriod`
+    - _Requirements: 5.1, 5.5_
+  - [x] 8.2 Create `src/pages/PayPeriodListPage.tsx`
+    - List sorted by `start_date` descending, showing label, date range, status badge
+    - Link to detail page
+    - _Requirements: 5.5_
+  - [x] 8.3 Create `src/pages/PayPeriodFormPage.tsx`
+    - React Hook Form + Zod; handle 409 overlap error from PostgREST → toast
+    - _Requirements: 5.1, 5.2, 12.4_
+  - [x] 8.4 Create `src/pages/PayPeriodDetailPage.tsx`
+    - Tabs/sections for: Shift Logs, Tip Pool, Distribution
+    - Show status badge; disable write actions when `closed`
+    - _Requirements: 5.3, 5.4_
+  - [x] 8.5 Write property test for pay period overlap detection
+    - **Property 5: Pay period overlap detection**
+    - **Validates: Requirements 5.2**
+
+- [x] 9. Shift log management
+  - [x] 9.1 Create `src/services/shiftLogs.ts` with hooks: `useShiftLogs`, `useUpsertShiftLog`
+    - _Requirements: 6.1, 6.2, 6.3_
+  - [x] 9.2 Create `src/hooks/useShiftLogRealtime.ts`
+    - Subscribe to `shift_logs` Realtime channel filtered by `pay_period_id`
+    - On any event, invalidate TanStack Query cache for `["shift_logs", payPeriodId]`
+    - Unsubscribe on unmount
+    - _Requirements: 6.5_
+  - [x] 9.3 Create `src/components/ShiftLogTable.tsx`
+    - Inline editable rows grouped by area
+    - Show running totals per area and overall
+    - Disable editing when pay period is `closed`
+    - Validate `hours_worked > 0` inline
+    - _Requirements: 6.1–6.4, 12.5_
+  - [x] 9.4 Write property test for shift log hours_worked validation
+    - **Property 6: Shift log hours_worked must be positive**
+    - **Validates: Requirements 6.4**
+
+- [x] 10. Tip pool entry
+  - [x] 10.1 Create `src/services/tipPool.ts` with hooks: `useTipPool`, `useUpsertTipPool`
+    - _Requirements: 7.1, 7.2_
+  - [x] 10.2 Create `src/components/TipPoolForm.tsx`
+    - React Hook Form + Zod; validate `total_amount > 0`
+    - Read-only display when pay period is `closed`
+    - Default `currency` to "AUD"
+    - _Requirements: 7.1–7.5, 12.5_
+  - [x] 10.3 Write property test for tip pool total_amount validation
+    - **Property 7: Tip pool total_amount must be positive**
+    - **Validates: Requirements 7.3**
+
+- [x] 11. Distribution engine Edge Function and preview/confirm UI
+  - [x] 11.1 Create `supabase/functions/confirm-distribution/index.ts`
+    - Accept `{ payPeriodId, preview: boolean }`
+    - Fetch pay period, tip pool, shift logs, employees (active only), areas, rate_config
+    - Reject with 400 if no active employees with shift logs (requirement 8.8)
+    - Compute `weighted_score = area.percentage × hours_worked × rate_multiplier`
+    - Compute `gross_amount` and `final_amount` with remainder distributed to highest scorer
+    - If `preview: true`, return `{ rows, totalAmount, warnings }`
+    - If `preview: false`, atomically INSERT distributions + UPDATE pay_period status to `closed`
+    - _Requirements: 8.1, 8.2, 8.5, 8.6, 8.7, 8.8_
+  - [x] 11.2 Create `src/services/distribution.ts`
+    - `previewDistribution(input)` — invokes Edge Function with `preview: true`
+    - `confirmDistribution(input)` — invokes Edge Function with `preview: false`
+    - _Requirements: 8.3, 8.5_
+  - [x] 11.3 Create `src/components/DistributionPreview.tsx`
+    - Table showing each employee's `final_amount` and sum
+    - Show warning banner if sum ≠ `total_amount` within ±$0.01; block confirm button
+    - Confirm button triggers `ConfirmDialog` then `confirmDistribution`
+    - _Requirements: 8.3, 8.4, 12.7_
+  - [x] 11.4 Write property test for distribution engine formula correctness
+    - **Property 8: Distribution engine formula correctness and completeness**
+    - **Validates: Requirements 8.1, 8.2**
+  - [x] 11.5 Write property test for distribution sum conservation
+    - **Property 9: Distribution sum conservation**
+    - **Validates: Requirements 8.4**
+  - [x] 11.6 Write property test for inactive employee exclusion
+    - **Property 1: Inactive employees are excluded from distribution**
+    - **Validates: Requirements 2.3, 8.1**
+
+- [x] 12. Checkpoint — Ensure all tests pass
+  - Ensure all tests pass, ask the user if questions arise.
+
+- [x] 13. Distribution history and reporting
+  - [x] 13.1 Create `src/services/history.ts` with hooks: `useDistributionHistory`, `useDistributionDetail`, `useAggregateDistributions`
+    - _Requirements: 9.1, 9.2, 9.3_
+  - [x] 13.2 Create `src/services/export.ts`
+    - `exportDistributionCSV(rows, filename)` using `papaparse`
+    - `exportDistributionPDF(rows, meta, filename)` using `jspdf` + `jspdf-autotable`
+    - Both functions are entirely client-side
+    - _Requirements: 9.4, 9.5, 9.6_
+  - [x] 13.3 Create `src/pages/DistributionHistoryPage.tsx`
+    - List confirmed distributions grouped by pay period
+    - Link to detail page
+    - _Requirements: 9.1_
+  - [x] 13.4 Create `src/pages/DistributionDetailPage.tsx`
+    - Drill-down table: `final_amount`, `area_share`, `hours_share`, `rate_multiplier` per employee
+    - Export CSV and PDF buttons
+    - _Requirements: 9.2, 9.4, 9.5_
+  - [x] 13.5 Add aggregate view to `DistributionHistoryPage`
+    - Total earnings per employee across all confirmed distributions, filterable by date range
+    - _Requirements: 9.3_
+  - [x] 13.6 Write property test for CSV export round-trip
+    - **Property 10: CSV export round-trip preserves distribution data**
+    - **Validates: Requirements 9.4**
+
+- [x] 14. Dashboard
+  - [x] 14.1 Create `src/services/dashboard.ts` with hooks: `useDashboardSummary`
+    - Fetch active employee count, open pay period count, most recent distribution total
+    - _Requirements: 10.1_
+  - [x] 14.2 Create `src/components/SummaryCards.tsx`
+    - Three cards: active employees, open pay periods, last distribution total
+    - Show `EmptyState` when no data
+    - _Requirements: 10.1, 10.4_
+  - [x] 14.3 Create `src/components/RecentDistributionsChart.tsx`
+    - Bar chart (recharts) showing total distributed for last 3 confirmed pay periods
+    - Show `EmptyState` when fewer than 1 confirmed period
+    - _Requirements: 10.2, 10.4_
+  - [x] 14.4 Create `src/components/QuickActions.tsx`
+    - Links: create new pay period, log shifts for current open period, enter tip pool amount
+    - _Requirements: 10.3_
+  - [x] 14.5 Create `src/pages/DashboardPage.tsx` composing all dashboard components
+    - _Requirements: 10.1–10.4_
+
+- [x] 15. Audit log page
+  - [x] 15.1 Create `src/services/auditLogs.ts` with hook: `useAuditLogs`
+    - Support filter params: `table_name`, `actor_id`, date range; paginated
+    - _Requirements: 11.3_
+  - [x] 15.2 Create `src/pages/AuditLogPage.tsx`
+    - Paginated, filterable table (admin only via `AdminRoute`)
+    - Filters: `table_name`, `actor_id`, date range
+    - _Requirements: 11.3, 11.4_
+  - [x] 15.3 Write property test for audit log completeness
+    - **Property 11: Audit log entry created for every mutation with all required fields**
+    - **Validates: Requirements 11.1, 11.2**
+
+- [x] 16. Integration tests
+  - [x] 16.1 Write Vitest integration tests for RLS policy enforcement
+    - Test admin vs manager access on each table using Supabase local
+    - _Requirements: 13.1, 13.2, 13.3_
+  - [x] 16.2 Write Vitest integration tests for audit trigger
+    - Verify audit entry created on insert, update, delete for each audited table
+    - _Requirements: 11.1, 11.2_
+  - [x] 16.3 Write Vitest integration tests for distribution atomic commit
+    - Confirm sets pay period to `closed` and distributions are immutable after
+    - _Requirements: 8.5, 8.7_
+  - [x] 16.4 Write Vitest integration tests for Realtime subscription
+    - Verify `useShiftLogRealtime` triggers cache invalidation on shift_logs changes
+    - _Requirements: 6.5_
+
+- [x] 17. E2E tests (Playwright)
+  - [x] 17.1 Write E2E test: login → dashboard flow
+    - _Requirements: 1.1, 1.2_
+  - [x] 17.2 Write E2E test: full distribution workflow
+    - Create pay period → log shifts → enter tip pool → preview → confirm → export CSV + PDF
+    - _Requirements: 5.1, 6.1, 7.1, 8.3, 8.5, 9.4, 9.5_
+  - [x] 17.3 Write E2E test: CSV import with valid and invalid rows
+    - _Requirements: 2.6, 2.7_
+  - [x] 17.4 Write E2E test: admin-only route access denied for manager role
+    - _Requirements: 1.4, 1.5_
+
+- [x] 18. Final checkpoint — Ensure all tests pass
+  - Ensure all tests pass, ask the user if questions arise.
+
+## Notes
+
+- Tasks marked with `*` are optional and can be skipped for a faster MVP
+- Each task references specific requirements for traceability
+- Property tests use fast-check with a minimum of 100 iterations per property
+- All 11 correctness properties from the design are covered across tasks 5, 7, 8, 9, 10, 11, 13, and 15
+- The Edge Function (task 11.1) must be deployed to Supabase before the distribution UI (task 11.3) can be tested end-to-end
