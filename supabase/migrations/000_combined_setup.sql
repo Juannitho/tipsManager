@@ -274,8 +274,12 @@ create trigger distributions_audit
 -- ============================================================
 
 insert into rate_config (employment_type, base_multiplier, leader_bonus_multiplier)
-values
+select e.employment_type, e.base_multiplier, e.leader_bonus_multiplier
+from (values
   ('full_time', 1.0, 0.2),
   ('part_time', 0.8, 0.2),
   ('casual',    0.6, 0.1)
-on conflict (employment_type) do nothing;
+) as e(employment_type, base_multiplier, leader_bonus_multiplier)
+where not exists (
+  select 1 from rate_config rc where rc.employment_type = e.employment_type
+);

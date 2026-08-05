@@ -35,7 +35,7 @@ async function resolveSession(): Promise<Session | null> {
     const timer = setTimeout(() => {
       console.warn('[AuthProvider] getSession timed out')
       resolve(null)
-    }, 4000)
+    }, 10000)
 
     supabase.auth
       .getSession()
@@ -68,6 +68,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
     async function init() {
       const session = await resolveSession()
       setSession(session)
+      console.debug('[AuthProvider] resolved initial session:', session)
 
       if (!session?.user) {
         setRole(null)
@@ -76,6 +77,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
       }
 
       const role = await fetchRole(session.user.id)
+      console.debug('[AuthProvider] fetched role for', session.user.id, role)
       setRole(role)
       setStatus(role ? 'ready' : 'unauthorized')
     }
@@ -85,6 +87,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange(async (event, session) => {
+      console.debug('[AuthProvider] onAuthStateChange', event, session)
       if (event === 'INITIAL_SESSION') return
 
       setSession(session)
@@ -97,6 +100,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
       }
 
       const role = await fetchRole(session.user.id)
+      console.debug('[AuthProvider] role after auth state change:', role)
       setRole(role)
       if (role) {
         setStatus('ready')
