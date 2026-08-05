@@ -1,106 +1,141 @@
-import fs from 'node:fs'
-import path from 'node:path'
-import { fileURLToPath } from 'node:url'
-import pg from 'pg'
+import { createClient } from '@supabase/supabase-js'
 
-const { Client } = pg
-const __dirname = path.dirname(fileURLToPath(import.meta.url))
-const ROOT = path.resolve(__dirname, '..')
 const env = process.env
 
-// Migrations are applied in order. 001/002 are intentionally excluded: their
-// `create table` / `create policy` statements are NOT idempotent, and the
-// combined 000_combined_setup.sql already contains that schema + policies.
-// The remaining files all use `if not exists` / `drop ... if exists` /
-// `create or replace`, so re-running them on every deploy is safe.
-const MIGRATIONS = [
-  '000_combined_setup.sql',
-  '003_audit_triggers.sql',
-  '004_fix_audit_action_values.sql',
-  '005_confirm_distribution_rpc.sql',
-  '006_delete_pay_period_rpc.sql',
-  '007_restaurants.sql',
-  '008_auto_profile_trigger.sql',
+// Demo seed data (hosted-safe: no auth.users inserts, idempotent upserts).
+// Every insert keys on the primary key (or the composite unique for
+// rate_config), so existing rows are preserved, never duplicated.
+const SEED = [
+  {
+    table: 'restaurants',
+    onConflict: 'id',
+    rows: [{ id: '00000000-0000-0000-0000-0000000000aa', name: 'Restaurant 1' }],
+  },
+  {
+    table: 'areas',
+    onConflict: 'id',
+    rows: [
+      { id: '10000000-0000-0000-0000-000000000001', restaurant_id: '00000000-0000-0000-0000-0000000000aa', name: 'Floor', percentage: 60.0 },
+      { id: '10000000-0000-0000-0000-000000000002', restaurant_id: '00000000-0000-0000-0000-0000000000aa', name: 'Bar', percentage: 40.0 },
+    ],
+  },
+  {
+    table: 'rate_config',
+    onConflict: 'restaurant_id,employment_type',
+    rows: [
+      { id: '20000000-0000-0000-0000-000000000001', restaurant_id: '00000000-0000-0000-0000-0000000000aa', employment_type: 'full_time', base_multiplier: 1.0, leader_bonus_multiplier: 0.25 },
+      { id: '20000000-0000-0000-0000-000000000002', restaurant_id: '00000000-0000-0000-0000-0000000000aa', employment_type: 'part_time', base_multiplier: 0.85, leader_bonus_multiplier: 0.2 },
+      { id: '20000000-0000-0000-0000-000000000003', restaurant_id: '00000000-0000-0000-0000-0000000000aa', employment_type: 'casual', base_multiplier: 0.75, leader_bonus_multiplier: 0.15 },
+    ],
+  },
+  {
+    table: 'employees',
+    onConflict: 'id',
+    rows: [
+      { id: '30000000-0000-0000-0000-000000000001', restaurant_id: '00000000-0000-0000-0000-0000000000aa', full_name: 'Chloe Andersen', email: 'chloe.andersen@venue.com.au', phone: '0412 345 678', employment_type: 'full_time', area_id: '10000000-0000-0000-0000-000000000001', is_leader: true, is_active: true },
+      { id: '30000000-0000-0000-0000-000000000002', restaurant_id: '00000000-0000-0000-0000-0000000000aa', full_name: 'Liam Patel', email: 'liam.patel@venue.com.au', phone: '0423 456 789', employment_type: 'part_time', area_id: '10000000-0000-0000-0000-000000000001', is_leader: false, is_active: true },
+      { id: '30000000-0000-0000-0000-000000000003', restaurant_id: '00000000-0000-0000-0000-0000000000aa', full_name: 'Mia Kowalski', email: 'mia.kowalski@venue.com.au', phone: '0434 567 890', employment_type: 'casual', area_id: '10000000-0000-0000-0000-000000000002', is_leader: false, is_active: true },
+      { id: '30000000-0000-0000-0000-000000000004', restaurant_id: '00000000-0000-0000-0000-0000000000aa', full_name: 'Noah Thompson', email: 'noah.thompson@venue.com.au', phone: '0445 678 901', employment_type: 'full_time', area_id: '10000000-0000-0000-0000-000000000002', is_leader: false, is_active: true },
+    ],
+  },
+  {
+    table: 'pay_periods',
+    onConflict: 'id',
+    rows: [
+      { id: '40000000-0000-0000-0000-000000000001', restaurant_id: '00000000-0000-0000-0000-0000000000aa', label: 'Fortnight 1 — July 2025', start_date: '2025-07-01', end_date: '2025-07-14', status: 'open' },
+    ],
+  },
+  {
+    table: 'shift_logs',
+    onConflict: 'id',
+    rows: [
+      { id: '50000000-0000-0000-0000-000000000001', employee_id: '30000000-0000-0000-0000-000000000001', pay_period_id: '40000000-0000-0000-0000-000000000001', hours_worked: 38.0 },
+      { id: '50000000-0000-0000-0000-000000000002', employee_id: '30000000-0000-0000-0000-000000000002', pay_period_id: '40000000-0000-0000-0000-000000000001', hours_worked: 24.5 },
+      { id: '50000000-0000-0000-0000-000000000003', employee_id: '30000000-0000-0000-0000-000000000003', pay_period_id: '40000000-0000-0000-0000-000000000001', hours_worked: 18.0 },
+      { id: '50000000-0000-0000-0000-000000000004', employee_id: '30000000-0000-0000-0000-000000000004', pay_period_id: '40000000-0000-0000-0000-000000000001', hours_worked: 38.0 },
+    ],
+  },
+  {
+    table: 'tip_pools',
+    onConflict: 'id',
+    rows: [
+      { id: '60000000-0000-0000-0000-000000000001', pay_period_id: '40000000-0000-0000-0000-000000000001', total_amount: 1250.0, currency: 'AUD', notes: 'Cash and card tips collected for Fortnight 1 July 2025' },
+    ],
+  },
+  {
+    table: 'distributions',
+    onConflict: 'id',
+    rows: [
+      { id: '70000000-0000-0000-0000-000000000001', pay_period_id: '40000000-0000-0000-0000-000000000001', employee_id: '30000000-0000-0000-0000-000000000001', area_share: 60.0, hours_share: 38.0, rate_multiplier: 1.25, gross_amount: 578.44, final_amount: 578.44, confirmed_at: null },
+      { id: '70000000-0000-0000-0000-000000000002', pay_period_id: '40000000-0000-0000-0000-000000000001', employee_id: '30000000-0000-0000-0000-000000000002', area_share: 60.0, hours_share: 24.5, rate_multiplier: 0.85, gross_amount: 253.55, final_amount: 253.55, confirmed_at: null },
+      { id: '70000000-0000-0000-0000-000000000003', pay_period_id: '40000000-0000-0000-0000-000000000001', employee_id: '30000000-0000-0000-0000-000000000003', area_share: 40.0, hours_share: 18.0, rate_multiplier: 0.75, gross_amount: 109.6, final_amount: 109.6, confirmed_at: null },
+      { id: '70000000-0000-0000-0000-000000000004', pay_period_id: '40000000-0000-0000-0000-000000000001', employee_id: '30000000-0000-0000-0000-000000000004', area_share: 40.0, hours_share: 38.0, rate_multiplier: 1.0, gross_amount: 308.41, final_amount: 308.41, confirmed_at: null },
+    ],
+  },
 ]
 
 function isProductionDeploy() {
   return env.VERCEL === '1' && env.VERCEL_ENV === 'production'
 }
 
-async function applyMigrations(client) {
-  for (const file of MIGRATIONS) {
-    const sql = fs.readFileSync(path.join(ROOT, 'supabase', 'migrations', file), 'utf8')
-    console.log(`[db-setup] Applying migration ${file} …`)
-    await client.query('BEGIN')
-    try {
-      await client.query(sql)
-      await client.query('COMMIT')
-    } catch (err) {
-      await client.query('ROLLBACK')
-      throw new Error(`Migration ${file} failed: ${err.message}`)
-    }
-  }
+function adminEmail() {
+  return (env.SUPABASE_ADMIN_EMAIL || 'admin@venue.com.au').toLowerCase()
 }
 
-async function ensureAdminUser(client) {
-  const email = (env.SUPABASE_ADMIN_EMAIL || 'admin@venue.com.au').toLowerCase()
-  const { rows } = await client.query('select 1 from auth.users where lower(email) = lower($1)', [email])
-  if (rows.length > 0) return
+async function findUserByEmail(admin, email) {
+  for (let page = 1; page <= 20; page++) {
+    const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 200 })
+    if (error) throw new Error(`listUsers failed: ${error.message}`)
+    const found = data?.users.find((u) => u.email && u.email.toLowerCase() === email)
+    if (found) return found
+    if (!data || data.users.length < 200) return null
+  }
+  return null
+}
 
-  const serviceRole = env.SUPABASE_SERVICE_ROLE_KEY
+async function ensureAdminUser(admin) {
+  const email = adminEmail()
+  const existing = await findUserByEmail(admin, email)
+  if (existing) return existing
+
   const password = env.SUPABASE_ADMIN_PASSWORD
-  if (!serviceRole || !password) {
+  if (!password) {
     console.warn(
-      `[db-setup] No auth user exists for ${email} and no ` +
-        'SUPABASE_SERVICE_ROLE_KEY/SUPABASE_ADMIN_PASSWORD set to create one. ' +
-        'Create it in Supabase → Authentication → Users, or add those env vars.',
+      `[db-setup] No auth user exists for "${email}" and no SUPABASE_ADMIN_PASSWORD set to create one. ` +
+        'Create it in Supabase → Authentication → Users, or add that env var.',
     )
-    return
+    return null
   }
 
-  const url = env.VITE_SUPABASE_URL
-  const { createClient } = await import('@supabase/supabase-js')
-  const admin = createClient(url, serviceRole, { auth: { persistSession: false } })
-  const { error } = await admin.auth.admin.createUser({ email, password, email_confirm: true })
+  const { data, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true })
   if (error) throw new Error(`Failed to create admin user ${email}: ${error.message}`)
   console.log(`[db-setup] Created auth user ${email}`)
+  return data.user
 }
 
-async function ensureAdminProfile(client) {
-  const email = (env.SUPABASE_ADMIN_EMAIL || 'admin@venue.com.au').toLowerCase()
-  const { rows } = await client.query(
-    `insert into profiles (id, role, full_name)
-     select id, 'admin', coalesce(raw_user_meta_data->>'full_name', email)
-     from auth.users
-     where lower(email) = lower($1)
-     on conflict (id) do update set role = 'admin'
-     returning id, role`,
-    [email],
-  )
-  if (rows.length === 0) {
-    console.warn(
-      `[db-setup] No auth user found for "${email}" — could not assign an admin profile. ` +
-        'Create the user in Supabase → Authentication → Users first.',
-    )
-  } else {
-    console.log(`[db-setup] Admin role ensured for ${email} (${rows[0].id})`)
-  }
+async function ensureAdminProfile(admin) {
+  const email = adminEmail()
+  const user = await ensureAdminUser(admin)
+  if (!user) return
+
+  const { error } = await admin
+    .from('profiles')
+    .upsert({ id: user.id, role: 'admin', full_name: user.email }, { onConflict: 'id' })
+  if (error) throw new Error(`Failed to grant admin profile: ${error.message}`)
+  console.log(`[db-setup] Admin role ensured for ${email} (${user.id})`)
 }
 
-async function seedDemoDataIfEmpty(client) {
-  const { rows } = await client.query('select 1 from employees limit 1')
-  if (rows.length > 0) {
+async function seedDemoDataIfEmpty(admin) {
+  const { data, error } = await admin.from('employees').select('id').limit(1)
+  if (error) throw new Error(`Failed to check employees table: ${error.message}`)
+  if (data && data.length > 0) {
     console.log('[db-setup] employees table already has data — skipping demo seed.')
     return
   }
-  const sql = fs.readFileSync(path.join(ROOT, 'supabase', 'seed-hosted.sql'), 'utf8')
-  await client.query('BEGIN')
-  try {
-    await client.query(sql)
-    await client.query('COMMIT')
-  } catch (err) {
-    await client.query('ROLLBACK')
-    throw new Error(`Demo seed failed: ${err.message}`)
+
+  for (const { table, rows, onConflict } of SEED) {
+    const { error: upsertError } = await admin.from(table).upsert(rows, { onConflict })
+    if (upsertError) throw new Error(`Seeding ${table} failed: ${upsertError.message}`)
   }
   console.log('[db-setup] Demo seed applied.')
 }
@@ -112,33 +147,43 @@ async function main() {
     return
   }
 
-  const dbUrl = env.SUPABASE_DB_URL || env.DATABASE_URL
-  if (!dbUrl) {
-    console.error(
-      '[db-setup] FAILED: SUPABASE_DB_URL is not set. Add your hosted Supabase connection string ' +
-        '(Project Settings → Database → Connection string) as an env var on Vercel.',
-    )
-    process.exit(1)
+  const url = env.SUPABASE_URL || env.VITE_SUPABASE_URL
+  const serviceRole = env.SUPABASE_SERVICE_ROLE_KEY
+  if (!url || !serviceRole) {
+    const message =
+      '[db-setup] SKIPPED: SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are not both set. ' +
+      'The Vercel + Supabase integration provides these automatically; ' +
+      'or add them in Vercel → Project → Settings → Environment Variables.'
+    if (force) {
+      console.error(message)
+      process.exit(1)
+    }
+    console.warn(message)
+    return
   }
 
-  const client = new Client({ connectionString: dbUrl, ssl: { rejectUnauthorized: false } })
-  await client.connect()
-  console.log('[db-setup] Connected to hosted database.')
+  const admin = createClient(url, serviceRole, { auth: { persistSession: false } })
+  console.log('[db-setup] Connected to Supabase via service role.')
 
   try {
     if (env.GRANT_ADMIN_ONLY === '1') {
-      await ensureAdminUser(client)
-      await ensureAdminProfile(client)
+      await ensureAdminProfile(admin)
       console.log('[db-setup] Admin grant complete.')
       return
     }
-    await applyMigrations(client)
-    await ensureAdminUser(client)
-    await ensureAdminProfile(client)
-    await seedDemoDataIfEmpty(client)
+    await ensureAdminProfile(admin)
+    await seedDemoDataIfEmpty(admin)
     console.log('[db-setup] Done.')
-  } finally {
-    await client.end()
+  } catch (err) {
+    // Never break a deployment: the app builds fine even if DB setup fails.
+    if (force) {
+      console.error('[db-setup] FAILED:', err.message || err)
+      process.exit(1)
+    }
+    console.warn('[db-setup] WARN:', err.message || err)
+    console.warn(
+      '[db-setup] Build continues. If tables are missing, apply migrations once: supabase db push --linked',
+    )
   }
 }
 
