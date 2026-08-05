@@ -73,7 +73,7 @@ export function useDistributionHistory() {
       // Aggregate by pay_period_id in JS
       const map = new Map<string, DistributionHistoryItem>()
       for (const row of filtered) {
-        const pp = row.pay_periods as {
+        const pp = row.pay_periods as unknown as {
           id: string
           label: string
           start_date: string
@@ -126,7 +126,7 @@ export function useDistributionDetail(payPeriodId: string) {
         .order('final_amount', { ascending: false })
 
       if (error) throw error
-      return (data ?? []) as DistributionDetailRow[]
+      return (data ?? []) as unknown as DistributionDetailRow[]
     },
     enabled: !!payPeriodId,
   })
@@ -179,7 +179,7 @@ export function useAggregateDistributions(dateRange?: {
       >()
 
       for (const row of filtered) {
-        const emp = row.employees as { id: string; full_name: string } | null
+        const emp = row.employees as unknown as { id: string; full_name: string } | null
         if (!emp) continue
 
         const existing = map.get(row.employee_id)

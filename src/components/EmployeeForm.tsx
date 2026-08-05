@@ -18,7 +18,7 @@ const employeeSchema = z.object({
   email: z.string().email('Invalid email address').or(z.literal('')).optional(),
   phone: z.string().optional(),
   employment_type: z.enum(['full_time', 'part_time', 'casual'], {
-    required_error: 'Employment type is required',
+    message: 'Employment type is required',
   }),
   area_id: z.string().min(1, 'Area is required'),
   is_leader: z.boolean(),

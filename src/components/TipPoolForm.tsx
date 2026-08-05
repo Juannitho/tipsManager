@@ -14,7 +14,7 @@ const tipPoolSchema = z.object({
     .number({ message: 'Total amount is required' })
     .gt(0, 'Total amount must be greater than 0'),
   notes: z.string().optional(),
-  currency: z.string().default('AUD'),
+  currency: z.string(),
 })
 
 type TipPoolFormValues = z.infer<typeof tipPoolSchema>

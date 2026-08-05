@@ -15,7 +15,7 @@ export function useShiftLogs(payPeriodId: string) {
         .select('*, employees(id, full_name, area_id)')
         .eq('pay_period_id', payPeriodId)
       if (error) throw error
-      return data as ShiftLogWithEmployee[]
+      return data as unknown as ShiftLogWithEmployee[]
     },
   })
 }
@@ -32,7 +32,7 @@ export function useUpsertShiftLog() {
     mutationFn: async (input) => {
       const { data, error } = await supabase
         .from('shift_logs')
-        .upsert(input, { onConflict: 'employee_id,pay_period_id' })
+        .upsert({ ...input } as UpsertShiftLogInput & Record<string, unknown>, { onConflict: 'employee_id,pay_period_id' })
         .select()
         .single()
       if (error) throw error

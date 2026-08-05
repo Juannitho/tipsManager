@@ -4,7 +4,7 @@ import { Upload, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useCreateEmployee } from '@/services/employees'
 import { useToast } from '@/hooks/useToast'
-import { validateCSVImport, type CSVImportRow, type CSVValidationResult } from '@/lib/csvImport'
+import { validateCSVImport, type CSVValidationResult } from '@/lib/csvImport'
 
 interface CSVImportDialogProps {
   open: boolean

@@ -105,62 +105,29 @@ export interface AuditLog {
   created_at: string
 }
 
+type TableDef<Row, Insert, Update> = {
+  Row: Row & Record<string, unknown>
+  Insert: Insert & Record<string, unknown>
+  Update: Update & Record<string, unknown>
+  Relationships: []
+}
+
 // Supabase Database type for typed client
 export interface Database {
   public: {
     Tables: {
-      profiles: {
-        Row: Profile
-        Insert: Omit<Profile, 'created_at'>
-        Update: Partial<Omit<Profile, 'id' | 'created_at'>>
-      }
-      restaurants: {
-        Row: Restaurant
-        Insert: Omit<Restaurant, 'id' | 'created_at'>
-        Update: Partial<Omit<Restaurant, 'id' | 'created_at'>>
-      }
-      areas: {
-        Row: Area
-        Insert: Omit<Area, 'id' | 'created_at' | 'updated_at'>
-        Update: Partial<Omit<Area, 'id' | 'created_at'>>
-      }
-      rate_config: {
-        Row: RateConfig
-        Insert: Omit<RateConfig, 'id' | 'updated_at'>
-        Update: Partial<Omit<RateConfig, 'id'>>
-      }
-      employees: {
-        Row: Employee
-        Insert: Omit<Employee, 'id' | 'created_at' | 'updated_at'>
-        Update: Partial<Omit<Employee, 'id' | 'created_at'>>
-      }
-      pay_periods: {
-        Row: PayPeriod
-        Insert: Omit<PayPeriod, 'id' | 'created_at'>
-        Update: Partial<Omit<PayPeriod, 'id' | 'created_at'>>
-      }
-      shift_logs: {
-        Row: ShiftLog
-        Insert: Omit<ShiftLog, 'id' | 'created_at' | 'updated_at'>
-        Update: Partial<Omit<ShiftLog, 'id' | 'created_at'>>
-      }
-      tip_pools: {
-        Row: TipPool
-        Insert: Omit<TipPool, 'id' | 'created_at' | 'updated_at'>
-        Update: Partial<Omit<TipPool, 'id' | 'created_at'>>
-      }
-      distributions: {
-        Row: Distribution
-        Insert: Omit<Distribution, 'id' | 'created_at'>
-        Update: Partial<Omit<Distribution, 'id' | 'created_at'>>
-      }
-      audit_logs: {
-        Row: AuditLog
-        Insert: Omit<AuditLog, 'id' | 'created_at'>
-        Update: never
-      }
+      profiles: TableDef<Profile, Omit<Profile, 'created_at'>, Partial<Omit<Profile, 'id' | 'created_at'>>>
+      restaurants: TableDef<Restaurant, Omit<Restaurant, 'id' | 'created_at'>, Partial<Omit<Restaurant, 'id' | 'created_at'>>>
+      areas: TableDef<Area, Omit<Area, 'id' | 'created_at' | 'updated_at'>, Partial<Omit<Area, 'id' | 'created_at'>>>
+      rate_config: TableDef<RateConfig, Omit<RateConfig, 'id' | 'updated_at'>, Partial<Omit<RateConfig, 'id'>>>
+      employees: TableDef<Employee, Omit<Employee, 'id' | 'created_at' | 'updated_at'>, Partial<Omit<Employee, 'id' | 'created_at'>>>
+      pay_periods: TableDef<PayPeriod, Omit<PayPeriod, 'id' | 'created_at'>, Partial<Omit<PayPeriod, 'id' | 'created_at'>>>
+      shift_logs: TableDef<ShiftLog, Omit<ShiftLog, 'id' | 'created_at' | 'updated_at'>, Partial<Omit<ShiftLog, 'id' | 'created_at'>>>
+      tip_pools: TableDef<TipPool, Omit<TipPool, 'id' | 'created_at' | 'updated_at'>, Partial<Omit<TipPool, 'id' | 'created_at'>>>
+      distributions: TableDef<Distribution, Omit<Distribution, 'id' | 'created_at'>, Partial<Omit<Distribution, 'id' | 'created_at'>>>
+      audit_logs: TableDef<AuditLog, Omit<AuditLog, 'id' | 'created_at'>, Partial<Omit<AuditLog, 'id' | 'created_at'>>>
     }
-    Views: Record<string, never>
+    Views: {}
     Functions: {
       confirm_distribution: {
         Args: {
@@ -174,13 +141,13 @@ export interface Database {
             final_amount: number
           }>
         }
-        Returns: undefined
+        Returns: void
       }
       delete_pay_period: {
         Args: {
           p_pay_period_id: string
         }
-        Returns: undefined
+        Returns: void
       }
       create_restaurant: {
         Args: {
@@ -189,6 +156,6 @@ export interface Database {
         Returns: Restaurant
       }
     }
-    Enums: Record<string, never>
+    Enums: {}
   }
 }

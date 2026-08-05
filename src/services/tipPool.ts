@@ -31,7 +31,12 @@ export function useUpsertTipPool() {
       const { data, error } = await supabase
         .from('tip_pools')
         .upsert(
-          { currency: 'AUD', ...input },
+          {
+            pay_period_id: input.pay_period_id,
+            total_amount: input.total_amount,
+            currency: input.currency ?? 'AUD',
+            notes: input.notes ?? null,
+          },
           { onConflict: 'pay_period_id' }
         )
         .select()

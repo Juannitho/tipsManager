@@ -44,7 +44,7 @@ export function useAuditLogs(filters?: AuditLogFilters) {
 
       const { data, error, count } = await query
       if (error) throw error
-      return { data: (data ?? []) as AuditLogWithActor[], count: count ?? 0 }
+      return { data: (data ?? []) as unknown as AuditLogWithActor[], count: count ?? 0 }
     },
   })
 }
