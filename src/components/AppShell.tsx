@@ -13,6 +13,7 @@ import {
   SlidersHorizontal,
   ClipboardList,
   Store,
+  UserCog,
   LogOut,
   Menu,
   X,
@@ -34,6 +35,7 @@ const NAV_ITEMS: NavItem[] = [
   { label: 'Areas', to: '/areas', icon: MapPin, adminOnly: true },
   { label: 'Rates', to: '/rates', icon: SlidersHorizontal, adminOnly: true },
   { label: 'Restaurants', to: '/restaurants', icon: Store, adminOnly: true },
+  { label: 'Team', to: '/team', icon: UserCog, adminOnly: true },
   { label: 'Audit', to: '/audit', icon: ClipboardList, adminOnly: true },
 ]
 

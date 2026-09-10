@@ -9,6 +9,7 @@ export interface Profile {
   id: string
   role: UserRole
   full_name: string | null
+  email: string | null
   created_at: string
 }
 
@@ -154,6 +155,13 @@ export interface Database {
           p_name: string
         }
         Returns: Restaurant
+      }
+      set_user_role: {
+        Args: {
+          target_user_id: string
+          new_role: UserRole
+        }
+        Returns: Profile
       }
     }
     Enums: {}

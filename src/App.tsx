@@ -15,6 +15,7 @@ const EmployeeFormPage = lazy(() => import('@/pages/EmployeeFormPage'))
 const AreaConfigPage = lazy(() => import('@/pages/AreaConfigPage'))
 const RateConfigPage = lazy(() => import('@/pages/RateConfigPage'))
 const RestaurantsPage = lazy(() => import('@/pages/RestaurantsPage'))
+const TeamPage = lazy(() => import('@/pages/TeamPage'))
 const PayPeriodListPage = lazy(() => import('@/pages/PayPeriodListPage'))
 const AdminPayPeriodNewPage = lazy(() => import('@/pages/AdminPayPeriodNewPage'))
 const PayPeriodDetailPage = lazy(() => import('@/pages/PayPeriodDetailPage'))
@@ -82,6 +83,7 @@ export default function App() {
                   <Route path="/areas" element={<AreaConfigPage />} />
                   <Route path="/rates" element={<RateConfigPage />} />
                   <Route path="/restaurants" element={<RestaurantsPage />} />
+                  <Route path="/team" element={<TeamPage />} />
                   <Route path="/audit" element={<AuditLogPage />} />
                 </Route>
               </Route>
