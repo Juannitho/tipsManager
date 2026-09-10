@@ -96,7 +96,7 @@ async function mockRestEndpoints(page: Page) {
   await page.route('**/rest/v1/**', (route: Route) => {
     // Don't intercept profiles endpoint - let the specific mock handle it
     if (route.request().url().includes('/profiles')) {
-      return route.continue()
+      return route.fallback()
     }
     
     const method = route.request().method()
@@ -279,7 +279,7 @@ test.describe('AppShell sidebar — nav link visibility by role', () => {
     await page.goto('/')
 
     // Wait for the shell to render
-    await expect(page.getByText('Tips Manager')).toBeVisible({ timeout: 10_000 })
+    await expect(page.getByText('Tips Manager').first()).toBeVisible({ timeout: 10_000 })
 
     // All admin-only links should be present in the sidebar nav
     for (const label of ADMIN_ONLY_LINKS) {
@@ -292,7 +292,7 @@ test.describe('AppShell sidebar — nav link visibility by role', () => {
 
     await page.goto('/')
 
-    await expect(page.getByText('Tips Manager')).toBeVisible({ timeout: 10_000 })
+    await expect(page.getByText('Tips Manager').first()).toBeVisible({ timeout: 10_000 })
 
     for (const label of SHARED_LINKS) {
       await expect(page.getByRole('navigation').getByRole('link', { name: label })).toBeVisible()
@@ -304,7 +304,7 @@ test.describe('AppShell sidebar — nav link visibility by role', () => {
 
     await page.goto('/')
 
-    await expect(page.getByText('Tips Manager')).toBeVisible({ timeout: 10_000 })
+    await expect(page.getByText('Tips Manager').first()).toBeVisible({ timeout: 10_000 })
 
     // Admin-only links must not appear in the sidebar nav
     for (const label of ADMIN_ONLY_LINKS) {
@@ -319,7 +319,7 @@ test.describe('AppShell sidebar — nav link visibility by role', () => {
 
     await page.goto('/')
 
-    await expect(page.getByText('Tips Manager')).toBeVisible({ timeout: 10_000 })
+    await expect(page.getByText('Tips Manager').first()).toBeVisible({ timeout: 10_000 })
 
     for (const label of SHARED_LINKS) {
       await expect(page.getByRole('navigation').getByRole('link', { name: label })).toBeVisible()

@@ -26,3 +26,7 @@ dist-ssr
 # enviroment files
 *.env
 .env
+.vercel
+.env*
+test-results
+playwright-report

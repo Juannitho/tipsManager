@@ -131,7 +131,7 @@ async function mockRestEndpoints(page: Page) {
   await page.route('**/rest/v1/**', (route: Route) => {
     // Don't intercept profiles endpoint - let the specific mock handle it
     if (route.request().url().includes('/profiles')) {
-      return route.continue()
+      return route.fallback()
     }
     
     const method = route.request().method()

@@ -31,6 +31,12 @@ export default function LoginPage() {
     resolver: zodResolver(loginSchema),
   })
 
+  // Set the session and navigate directly here rather than waiting on
+  // AuthProvider's onAuthStateChange listener: SIGNED_IN doesn't reliably
+  // fire for the tab that itself just called signInWithPassword (see
+  // e2e/login-redirect-bug.spec.ts). AuthProvider's separate role-fetch
+  // effect reacts to this same session state, so the role still resolves
+  // correctly for both this path and any live listener event.
   const onSubmit = async (data: LoginFormValues) => {
     setAuthError(null)
     const { error, data: authData } = await supabase.auth.signInWithPassword({

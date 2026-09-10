@@ -112,7 +112,7 @@ async function mockRestEndpoints(page: Page) {
   await page.route('**/rest/v1/**', (route: Route) => {
     // Don't intercept profiles endpoint - let the specific mock handle it
     if (route.request().url().includes('/profiles')) {
-      return route.continue()
+      return route.fallback()
     }
     
     const method = route.request().method()
@@ -298,7 +298,7 @@ test.describe('Authentication & Dashboard flow', () => {
     await page.goto('/')
 
     // AppShell navigation should be visible
-    await expect(page.getByText('Tips Manager')).toBeVisible({ timeout: 10_000 })
+    await expect(page.getByText('Tips Manager').first()).toBeVisible({ timeout: 10_000 })
 
     // Dashboard heading
     await expect(page.getByRole('heading', { name: /dashboard/i })).toBeVisible()
@@ -328,9 +328,11 @@ test.describe('Authentication & Dashboard flow', () => {
     await page.goto('/')
 
     // Wait for the shell to render
-    await expect(page.getByRole('button', { name: /logout/i })).toBeVisible({ timeout: 10_000 })
+    await expect(page.getByRole('button', { name: /logout/i }).first()).toBeVisible({
+      timeout: 10_000,
+    })
 
-    await page.getByRole('button', { name: /logout/i }).click()
+    await page.getByRole('button', { name: /logout/i }).first().click()
 
     await expect(page).toHaveURL(/\/login/, { timeout: 10_000 })
   })
