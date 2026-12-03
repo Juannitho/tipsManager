@@ -189,21 +189,29 @@ on conflict (id) do nothing;
 
 -- -----------------------------------------------------------------------------
 -- 8. Sample Distributions
--- Calculated using the formula:
---   rate_multiplier = base_multiplier + (is_leader ? leader_bonus_multiplier : 0)
---   weighted_score  = area.percentage × hours_worked × rate_multiplier
+-- Calculated using the two-stage formula (see src/lib/distributionEngine.ts).
+-- Area percentage allocates the pool BETWEEN areas; it is not a per-employee
+-- weight. Folding it into weighted_score makes it cancel out whenever two
+-- areas share the same percentage.
 --
---   Chloe : 60 × 38.00 × (1.00 + 0.25) = 2850.00
---   Liam  : 60 × 24.50 × (0.85 + 0.00) = 1248.75
---   Mia   : 40 × 18.00 × (0.75 + 0.00) =  540.00
---   Noah  : 40 × 38.00 × (1.00 + 0.00) = 1520.00
---   Total weighted score                = 6158.75
+--   Stage 1 — allocate the $1250 pool between areas (60 / 40):
+--     Floor (60%) = 1250 × 60/100 = 750.00
+--     Bar   (40%) = 1250 × 40/100 = 500.00
 --
---   Chloe : (2850.00 / 6158.75) × 1250 =  578.44
---   Liam  : (1248.75 / 6158.75) × 1250 =  253.55
---   Mia   : ( 540.00 / 6158.75) × 1250 =  109.60
---   Noah  : (1520.00 / 6158.75) × 1250 =  308.41
---   Sum                                 = 1250.00  ✓
+--   Stage 2 — within each area, weighted_score = hours_worked × rate_multiplier
+--     rate_multiplier = base_multiplier + (is_leader ? leader_bonus_multiplier : 0)
+--
+--   Floor, weight total = 47.5000 + 20.8250 = 68.3250
+--     Chloe : 38.00 × 1.25 = 47.5000 → (47.5000 / 68.3250) × 750 = 521.41
+--     Liam  : 24.50 × 0.85 = 20.8250 → (20.8250 / 68.3250) × 750 = 228.59
+--                                                           area sum = 750.00  ✓
+--
+--   Bar, weight total = 13.5000 + 38.0000 = 51.5000
+--     Mia   : 18.00 × 0.75 = 13.5000 → (13.5000 / 51.5000) × 500 = 131.07
+--     Noah  : 38.00 × 1.00 = 38.0000 → (38.0000 / 51.5000) × 500 = 368.93
+--                                                           area sum = 500.00  ✓
+--
+--   Pool sum = 1250.00  ✓
 -- -----------------------------------------------------------------------------
 insert into distributions (
   id,
@@ -223,8 +231,8 @@ insert into distributions (
     60.0000,
     38.0000,
     1.25,
-    578.44,
-    578.44,
+    521.41,
+    521.41,
     null  -- not yet confirmed (pay period still open)
   ),
   (
@@ -234,8 +242,8 @@ insert into distributions (
     60.0000,
     24.5000,
     0.85,
-    253.55,
-    253.55,
+    228.59,
+    228.59,
     null
   ),
   (
@@ -245,8 +253,8 @@ insert into distributions (
     40.0000,
     18.0000,
     0.75,
-    109.60,
-    109.60,
+    131.07,
+    131.07,
     null
   ),
   (
@@ -256,8 +264,8 @@ insert into distributions (
     40.0000,
     38.0000,
     1.00,
-    308.41,
-    308.41,
+    368.93,
+    368.93,
     null
   )
 on conflict (id) do nothing;
