@@ -5,7 +5,8 @@
     { "path": "./tsconfig.node.json" }
   ],
   "compilerOptions": {
-    "baseUrl": ".",
+    // No "baseUrl": it is deprecated in TS 6+ and unnecessary here — "paths"
+    // resolves relative to this file's directory.
     "paths": {
       "@/*": ["./src/*"]
     }

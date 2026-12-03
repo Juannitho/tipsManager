@@ -17,7 +17,8 @@
     "jsx": "react-jsx",
 
     /* Path aliases */
-    "baseUrl": ".",
+    /* No "baseUrl": deprecated in TS 6+ and unnecessary — "paths" resolves
+       relative to this file's directory. */
     "paths": {
       "@/*": ["./src/*"]
     },
